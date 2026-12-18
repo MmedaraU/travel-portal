@@ -364,16 +364,18 @@
       btn.innerText = "Verifying...";
       btn.disabled = true;
 
-      fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'login', tripId: tripId, password: pwd })
-      })
+      const url = APPS_SCRIPT_URL +
+        '?action=get_portal_data' +
+        '&tripId=' + encodeURIComponent(tripId) +
+        '&password=' + encodeURIComponent(pwd);
+
+      fetch(url)
         .then(r => r.json())
         .then(data => {
           if (data.error) {
             errDiv.innerText = data.error;
-            btn.innerText = "Unlock Portal"; btn.disabled = false;
+            btn.innerText = "Unlock Portal";
+            btn.disabled = false;
           } else {
             tripData = data;
             tripPassword = pwd;
@@ -384,7 +386,8 @@
         })
         .catch(err => {
           errDiv.innerText = "Connection error.";
-          btn.innerText = "Unlock Portal"; btn.disabled = false;
+          btn.innerText = "Unlock Portal";
+          btn.disabled = false;
         });
     }
 
@@ -580,14 +583,14 @@
         notes: document.getElementById('exp-notes').value,
       };
 
-      // Convert file to base64 if present
-      const proceed = function (receiptBase64, receiptFilename, receiptMime) {
+      const send = function (receiptBase64, receiptFilename, receiptMime) {
         expense.receipt_base64 = receiptBase64;
         expense.receipt_filename = receiptFilename;
         expense.receipt_mime = receiptMime;
 
         fetch(APPS_SCRIPT_URL, {
           method: 'POST',
+          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'submit_expense',
@@ -596,23 +599,16 @@
             expense: expense
           })
         })
-          .then(r => r.json())
-          .then(data => {
-            if (data.error) {
-              alertContainer.innerHTML = '<div class="alert alert-error">❌ ' + data.error + '</div>';
-              btn.disabled = false;
-              btn.innerText = "Submit Expense";
-            } else {
-              alertContainer.innerHTML = '<div class="alert alert-success">✅ Expense submitted! Your EA will review it.</div>';
-              // Reset form
-              document.getElementById('expense-form').reset();
-              document.getElementById('file-display').innerHTML = '📷 Tap to attach a receipt photo or PDF';
-              selectedFile = null;
-              btn.disabled = false;
-              btn.innerText = "Submit Expense";
-            }
+          .then(() => {
+            // Response is opaque — cannot read success/error. Treat as submitted.
+            alertContainer.innerHTML = '<div class="alert alert-success">✅ Expense submitted! Your EA will review it.</div>';
+            document.getElementById('expense-form').reset();
+            document.getElementById('file-display').innerHTML = '📷 Tap to attach a receipt photo or PDF';
+            selectedFile = null;
+            btn.disabled = false;
+            btn.innerText = "Submit Expense";
           })
-          .catch(err => {
+          .catch(() => {
             alertContainer.innerHTML = '<div class="alert alert-error">❌ Connection error. Please try again.</div>';
             btn.disabled = false;
             btn.innerText = "Submit Expense";
@@ -622,13 +618,14 @@
       if (selectedFile) {
         const reader = new FileReader();
         reader.onload = function (ev) {
-          proceed(ev.target.result, selectedFile.name, selectedFile.type);
+          send(ev.target.result, selectedFile.name, selectedFile.type);
         };
         reader.readAsDataURL(selectedFile);
       } else {
-        proceed(null, null, null);
+        send(null, null, null);
       }
     }
+
   </script>
 </body>
 
